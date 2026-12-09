@@ -57,6 +57,15 @@ textarea,input[type=text],select{font:inherit;font-size:16px}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
 .chip{font:inherit;font-size:12.5px;background:none;color:#D8D6CE;border:1px solid #34342F;border-radius:99px;padding:5px 11px;min-height:34px;cursor:pointer}
 .hint{font-size:12px;color:#9C9A92;margin:8px 0 0}
+.reply{margin-top:12px;background:#0B0B0B;border:1px solid #34342F;border-radius:12px;padding:12px;font-size:14px;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere;max-height:60vh;overflow:auto}
+.reply[hidden],.keyset[hidden]{display:none}
+.reply .me{color:#9C9A92;font-size:12.5px;margin:10px 0 4px}.reply .me:first-child{margin-top:0}
+.reply .upd{display:inline-block;margin-top:6px;background:var(--lime);color:#111;border-radius:99px;padding:2px 10px;font-size:12px;font-weight:700}
+.reply .err{color:#FF8A7D}
+.keyset{margin-top:10px;border-top:1px solid #34342F;padding-top:10px}
+.keyset input{width:100%;font:14px "IBM Plex Mono",monospace;background:#0B0B0B;color:#F1EFE8;border:1px solid #34342F;border-radius:10px;padding:10px;direction:ltr}
+.mode{font-size:11.5px;border-radius:99px;padding:2px 9px;margin-inline-start:auto;border:1px solid #34342F;color:#9C9A92;background:none;cursor:pointer;font-family:inherit;min-height:30px}
+.mode.on{background:var(--lime);color:#111;border-color:var(--lime)}
 :focus-visible{outline:2px solid var(--b);outline-offset:2px}
 .scene{text-align:center;padding:16px 0 4px}
 .word{font:400 clamp(58px,19vw,84px)/1 Amiri,serif;margin:0}
@@ -158,12 +167,19 @@ textarea,input[type=text],select{font:inherit;font-size:16px}
 
 <section class="dark">
   <div class="top"><span class="ico"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M2 12h20M5 5l14 14M19 5 5 19" stroke="#111" stroke-width="2.4" stroke-linecap="round"/></svg></span>
-    <div><h3>أوامر Claude</h3><div class="sub">يفتح Claude ومعه بيانات لوحتك وأمرك</div></div></div>
+    <div><h3>أوامر Claude</h3><div class="sub" id="askSub">يفتح Claude ومعه بيانات لوحتك وأمرك</div></div><button class="mode" id="modeBtn" type="button">⚙︎ ربط تلقائي</button></div>
+  <div class="keyset" id="keySet" hidden>
+    <p class="hint" style="margin:0 0 8px">حط مفتاح Claude API (يبدأ بـ sk-ant-) من platform.claude.com ← API Keys. المفتاح ينحفظ في جوالك بس، والتكلفة على حسابك هناك.</p>
+    <input type="password" id="keyIn" placeholder="sk-ant-..." autocomplete="off" aria-label="مفتاح Claude API">
+    <div class="addrow" style="margin-top:8px"><button class="btn" id="keySave" type="button">حفظ وتشغيل</button><button class="btn ghost" id="keyDel" type="button">حذف المفتاح</button></div>
+  </div>
   <textarea id="askIn" placeholder="أمرك… مثال: وش أسوي اليوم؟" aria-label="أمرك لـ Claude"></textarea>
   <div class="addrow" style="margin-top:8px;align-items:center"><label class="up" style="background:#34342F;color:#F1EFE8">＋ إرفاق صور أو ملفات<input type="file" id="askFiles" multiple></label><button class="chip" id="askFn" type="button" hidden>✕</button></div>
   <button class="go" id="askBtn" type="button">إرسال لـ Claude ↗</button>
   <div class="chips" id="chips"></div>
-  <p class="hint">الصور والملفات تنرسل عن طريق قائمة المشاركة: اختر Claude. إذا Claude غيّر شي، يعطيك «كود تحديث». انسخه والصقه في «البيانات» تحت.</p>
+  <div class="reply" id="reply" hidden aria-live="polite"></div>
+  <div class="addrow" id="replyBar" hidden style="margin-top:8px"><button class="btn ghost" id="undoBtn" type="button" hidden>↩︎ تراجع عن آخر تحديث</button><button class="btn ghost" id="newChat" type="button">محادثة جديدة</button></div>
+  <p class="hint" id="askHint">الصور والملفات تنرسل عن طريق قائمة المشاركة: اختر Claude. إذا Claude غيّر شي، يعطيك «كود تحديث». انسخه والصقه في «البيانات» تحت.</p>
 </section>
 
 <section class="sec" id="wedSec" hidden>
@@ -328,7 +344,7 @@ let askF=[];
 function showAF(){const e=$("askFn");e.hidden=!askF.length;e.textContent=askF.length+" ملف مرفق ✕"}
 $("askFiles").addEventListener("change",e=>{askF=[...askF,...e.target.files].slice(0,10);e.target.value="";showAF()});
 $("askFn").addEventListener("click",()=>{askF=[];showAF()});
-async function ask(cmd){
+async function askWeb(cmd){
   cmd=cmd.trim();if(!cmd&&!askF.length)return;
   let p=buildPrompt(cmd||"راجع الملفات المرفقة وقل لي وش تقترح");
   if(askF.length)p+="\n\nمرفق "+askF.length+" ملف: "+askF.map(f=>f.name).join("، ");
@@ -343,6 +359,90 @@ async function ask(cmd){
   const url="https://claude.ai/new?q="+encodeURIComponent(p);
   setTimeout(()=>{window.location.href=p.length<6000?url:"https://claude.ai/new"},600);
 }
+// Claude API (تلقائي)
+const KKEY="basilhq-key",MODEL="claude-opus-5-5";
+const getKey=()=>{try{return localStorage.getItem(KKEY)||""}catch(e){return ""}};
+let H=[],undoS=null,busy=false;
+const SYS=`أنت مساعد باسل داخل تطبيقه "باسل HQ" (لوحة مشاريع ومهام ومخاطر). رد باللهجة السعودية وباختصار وبنص عادي بدون Markdown.
+إذا طلبه يغيّر شي في اللوحة (تأشير خطوة كمنجزة، إضافة أو حذف مهمة أو مشروع أو خطوة أو خطر، تعديل الميتا)، استدعِ أداة update_dashboard بالبيانات كاملة بعد التعديل، ولا تحذف أي شي ما طلب حذفه. بعدها قل له باختصار وش تغيّر.
+إذا ما طلب تغيير، لا تستدعي الأداة. تقدر تبحث في الإنترنت إذا يحتاج الطلب معلومات حديثة.
+الحقول: projects[{n:اسم,s:[{t:نص الخطوة,d:منجزة؟}]}], tasks[{t,d}], risks[{t,v:0-100}], meta{wedding:تاريخ ISO أو فاضي,batch,price,budget}.`;
+const step={type:"object",properties:{t:{type:"string"},d:{type:"boolean"}},required:["t","d"],additionalProperties:false};
+const TOOLS=[
+  {type:"web_search_20260318",name:"web_search",max_uses:5},
+  {name:"update_dashboard",description:"يحدّث لوحة باسل HQ. أرسل البيانات كاملة بعد التعديل (مو التغيير بس).",strict:true,
+   input_schema:{type:"object",additionalProperties:false,required:["projects","tasks","risks","meta"],properties:{
+     projects:{type:"array",items:{type:"object",additionalProperties:false,required:["n","s"],properties:{n:{type:"string"},s:{type:"array",items:step}}}},
+     tasks:{type:"array",items:step},
+     risks:{type:"array",items:{type:"object",additionalProperties:false,required:["t","v"],properties:{t:{type:"string"},v:{type:"number"}}}},
+     meta:{type:"object",additionalProperties:false,required:["wedding","batch","price","budget"],properties:{wedding:{type:"string"},batch:{type:"number"},price:{type:"number"},budget:{type:"string"}}}}}}
+];
+const IMG=["image/jpeg","image/png","image/gif","image/webp"];
+const b64=f=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(",")[1]);r.onerror=()=>rej(r.error);r.readAsDataURL(f)});
+async function fileBlocks(files){const out=[],skip=[];
+  for(const f of files){
+    if(IMG.includes(f.type))out.push({type:"image",source:{type:"base64",media_type:f.type,data:await b64(f)}});
+    else if(f.type==="application/pdf")out.push({type:"document",source:{type:"base64",media_type:"application/pdf",data:await b64(f)},title:f.name});
+    else if(/^text\/|json|csv|xml/.test(f.type)||/\.(txt|md|csv|json|tsv)$/i.test(f.name))out.push({type:"text",text:"ملف "+f.name+":\n"+await f.text()});
+    else skip.push(f.name)}
+  return{out,skip}}
+function addMsg(html){const r=$("reply");r.hidden=false;$("replyBar").hidden=false;r.insertAdjacentHTML("beforeend",html);r.scrollTop=r.scrollHeight}
+function setMode(){const on=!!getKey();$("modeBtn").classList.toggle("on",on);$("modeBtn").textContent=on?"● تلقائي":"⚙︎ ربط تلقائي";
+  $("askSub").textContent=on?"Claude يرد هنا ويحدّث لوحتك بنفسه":"يفتح Claude ومعه بيانات لوحتك وأمرك";
+  $("askBtn").textContent=on?"إرسال لـ Claude":"إرسال لـ Claude ↗";
+  $("askHint").textContent=on?"الرد يطلع هنا، وإذا Claude غيّر شي تتحدّث اللوحة على طول. تقدر ترفق صور وPDF وملفات نصية.":"الصور والملفات تنرسل عن طريق قائمة المشاركة: اختر Claude. إذا Claude غيّر شي، يعطيك «كود تحديث». انسخه والصقه في «البيانات» تحت."}
+$("modeBtn").addEventListener("click",()=>{const k=$("keySet");k.hidden=!k.hidden;if(!k.hidden)$("keyIn").value=getKey()});
+$("keySave").addEventListener("click",()=>{const v=$("keyIn").value.trim();if(!/^sk-ant-/.test(v)){toast("المفتاح لازم يبدأ بـ sk-ant-");return}
+  try{localStorage.setItem(KKEY,v)}catch(e){}$("keySet").hidden=true;setMode();toast("✓ صار Claude تلقائي")});
+$("keyDel").addEventListener("click",()=>{try{localStorage.removeItem(KKEY)}catch(e){}$("keyIn").value="";$("keySet").hidden=true;setMode();toast("انحذف المفتاح")});
+$("newChat").addEventListener("click",()=>{H=[];$("reply").innerHTML="";$("reply").hidden=true;$("replyBar").hidden=true;undoS=null;$("undoBtn").hidden=true});
+$("undoBtn").addEventListener("click",()=>{if(!undoS)return;S=undoS;undoS=null;save();render();$("undoBtn").hidden=true;toast("↩︎ رجعت البيانات")});
+
+async function callClaude(messages){
+  const r=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",headers:{
+    "content-type":"application/json","x-api-key":getKey(),"anthropic-version":"2023-06-01",
+    "anthropic-beta":"server-side-fallback-2026-07-01","anthropic-dangerous-direct-browser-access":"true"},
+    body:JSON.stringify({model:MODEL,max_tokens:16000,thinking:{type:"adaptive"},output_config:{effort:"medium"},fallbacks:"default",system:SYS,tools:TOOLS,messages})});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok){const m=(j.error&&j.error.message)||"";
+    throw new Error(r.status===401?"المفتاح غلط أو انحذف. غيّره من ⚙︎":r.status===429?"وصلت الحد. جرّب بعد شوي":r.status===529||r.status>=500?"Claude مضغوط الحين. جرّب بعد شوي":r.status===400&&/credit/i.test(m)?"رصيدك في حساب API خلص":"خطأ "+r.status+(m?": "+m:""))}
+  return j}
+
+async function askAPI(cmd){
+  cmd=cmd.trim();if(busy||(!cmd&&!askF.length))return;busy=true;
+  const btn=$("askBtn"),files=askF;askF=[];showAF();$("askIn").value="";btn.disabled=true;btn.textContent="Claude يفكر…";
+  addMsg(`<div class="me">أنت: ${esc(cmd||"(ملفات)")}${files.length?" · "+files.length+" ملف":""}</div>`);
+  const before=H.length;
+  try{
+    const{out,skip}=await fileBlocks(files);
+    if(skip.length)addMsg(`<div class="me err">ما أقدر أرسل: ${esc(skip.join("، "))}</div>`);
+    const data=JSON.stringify({projects:S.projects,tasks:S.tasks,risks:S.risks,meta:S.meta});
+    const text=`بيانات لوحتي الحالية (JSON):\n${data}\n\nاليوم: ${new Date().toLocaleDateString("ar-SA-u-ca-gregory")}\n\nطلبي: ${cmd||"راجع الملفات المرفقة وقل لي وش تقترح"}`;
+    H.push({role:"user",content:[...out,{type:"text",text}]});
+    let changed=false,reply="";
+    for(let i=0;i<6;i++){
+      const j=await callClaude(H);H.push({role:"assistant",content:j.content});
+      {const t=j.content.filter(b=>b.type==="text").map(b=>b.text).join("").trim();if(t)reply+=(reply?"\n":"")+t}
+      if(j.stop_reason==="refusal"){reply+=(reply?"\n":"")+"Claude ما قدر يرد على هذا الطلب.";break}
+      if(j.stop_reason==="pause_turn")continue;
+      const uses=j.content.filter(b=>b.type==="tool_use");
+      if(j.stop_reason!=="tool_use"||!uses.length)break;
+      const results=uses.map(u=>{
+        if(u.name!=="update_dashboard")return{type:"tool_result",tool_use_id:u.id,content:"أداة غير معروفة",is_error:true};
+        const d=u.input;
+        if(!d||!Array.isArray(d.projects)||!Array.isArray(d.tasks)||!Array.isArray(d.risks))return{type:"tool_result",tool_use_id:u.id,content:"البيانات ناقصة",is_error:true};
+        if(!changed)undoS=JSON.parse(JSON.stringify(S));
+        S=norm(d);save();render();changed=true;return{type:"tool_result",tool_use_id:u.id,content:"تم التحديث"}});
+      H.push({role:"user",content:results});
+    }
+    addMsg(`<div>${esc(reply.trim()||"تم.")}</div>${changed?'<span class="upd">✓ تحدّثت اللوحة</span>':""}`);
+    if(changed){$("undoBtn").hidden=false;toast("✓ Claude حدّث لوحتك")}
+  }catch(e){H.length=before;
+    addMsg(`<div class="err">${esc(e.message||"صار خطأ في الاتصال. تأكد من النت")}</div>`)}
+  finally{busy=false;btn.disabled=false;setMode()}
+}
+function ask(cmd){return getKey()?askAPI(cmd):askWeb(cmd)}
+setMode();
 $("askBtn").addEventListener("click",()=>ask($("askIn").value));
 const CH=["وش أسوي اليوم؟","وش أقرب مشروع للإنجاز؟","خلصت تحديث موقع الدعوة","ابحث لي عن مصانع لكيان بيبر"];
 $("chips").innerHTML=CH.map((c,i)=>`<button class="chip" type="button" data-c="${i}">${esc(c)}</button>`).join("");
