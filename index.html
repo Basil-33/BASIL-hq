@@ -160,9 +160,10 @@ textarea,input[type=text],select{font:inherit;font-size:16px}
   <div class="top"><span class="ico"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M2 12h20M5 5l14 14M19 5 5 19" stroke="#111" stroke-width="2.4" stroke-linecap="round"/></svg></span>
     <div><h3>أوامر Claude</h3><div class="sub">يفتح Claude ومعه بيانات لوحتك وأمرك</div></div></div>
   <textarea id="askIn" placeholder="أمرك… مثال: وش أسوي اليوم؟" aria-label="أمرك لـ Claude"></textarea>
+  <div class="addrow" style="margin-top:8px;align-items:center"><label class="up" style="background:#34342F;color:#F1EFE8">＋ إرفاق صور أو ملفات<input type="file" id="askFiles" multiple></label><button class="chip" id="askFn" type="button" hidden>✕</button></div>
   <button class="go" id="askBtn" type="button">إرسال لـ Claude ↗</button>
   <div class="chips" id="chips"></div>
-  <p class="hint">إذا Claude غيّر شي، يعطيك «كود تحديث». انسخه والصقه في «البيانات» تحت.</p>
+  <p class="hint">الصور والملفات تنرسل عن طريق قائمة المشاركة: اختر Claude. إذا Claude غيّر شي، يعطيك «كود تحديث». انسخه والصقه في «البيانات» تحت.</p>
 </section>
 
 <section class="sec" id="wedSec" hidden>
@@ -323,12 +324,24 @@ ${JSON.stringify({projects:S.projects,tasks:S.tasks,risks:S.risks,meta:S.meta})}
 طلبي: ${cmd}
 
 رد علي باللهجة السعودية وباختصار. إذا طلبي يغيّر شي في اللوحة (تأشير خطوة، إضافة مهمة، مشروع، خطر)، حط في آخر ردك "كود تحديث" = البيانات كاملة بعد التعديل بنفس الصيغة داخل بلوك json، عشان ألصقه في اللوحة.`}
+let askF=[];
+function showAF(){const e=$("askFn");e.hidden=!askF.length;e.textContent=askF.length+" ملف مرفق ✕"}
+$("askFiles").addEventListener("change",e=>{askF=[...askF,...e.target.files].slice(0,10);e.target.value="";showAF()});
+$("askFn").addEventListener("click",()=>{askF=[];showAF()});
 async function ask(cmd){
-  cmd=cmd.trim();if(!cmd)return;const p=buildPrompt(cmd);
+  cmd=cmd.trim();if(!cmd&&!askF.length)return;
+  let p=buildPrompt(cmd||"راجع الملفات المرفقة وقل لي وش تقترح");
+  if(askF.length)p+="\n\nمرفق "+askF.length+" ملف: "+askF.map(f=>f.name).join("، ");
   try{await navigator.clipboard.writeText(p)}catch(e){}
+  if(askF.length){
+    if(navigator.canShare&&navigator.canShare({files:askF})){
+      try{await navigator.share({files:askF,text:p,title:"باسل HQ"});toast("✓ اختر Claude. إذا ما انكتب الطلب، الصقه");askF=[];showAF();return}
+      catch(x){if(x&&x.name==="AbortError")return}
+    }
+    toast("المشاركة مو متاحة. افتح Claude وأرفق الملفات بنفسك");
+  }else toast("✓ انتسخ الطلب. إذا ما انكتب في Claude الصقه");
   const url="https://claude.ai/new?q="+encodeURIComponent(p);
-  toast("✓ انتسخ الطلب. إذا ما انكتب في Claude الصقه");
-  setTimeout(()=>{window.location.href=p.length<6000?url:"https://claude.ai/new"},400);
+  setTimeout(()=>{window.location.href=p.length<6000?url:"https://claude.ai/new"},600);
 }
 $("askBtn").addEventListener("click",()=>ask($("askIn").value));
 const CH=["وش أسوي اليوم؟","وش أقرب مشروع للإنجاز؟","خلصت تحديث موقع الدعوة","ابحث لي عن مصانع لكيان بيبر"];
