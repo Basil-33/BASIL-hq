@@ -388,9 +388,9 @@ async function fileBlocks(files){const out=[],skip=[];
   return{out,skip}}
 function addMsg(html){const r=$("reply");r.hidden=false;$("replyBar").hidden=false;r.insertAdjacentHTML("beforeend",html);r.scrollTop=r.scrollHeight}
 function setMode(){const on=!!getKey();$("modeBtn").classList.toggle("on",on);$("modeBtn").textContent=on?"● تلقائي":"⚙︎ ربط تلقائي";
-  $("askSub").textContent=on?"Claude يرد هنا ويحدّث لوحتك بنفسه":"يفتح Claude ومعه بيانات لوحتك وأمرك";
-  $("askBtn").textContent=on?"إرسال لـ Claude":"إرسال لـ Claude ↗";
-  $("askHint").textContent=on?"الرد يطلع هنا، وإذا Claude غيّر شي تتحدّث اللوحة على طول. تقدر ترفق صور وPDF وملفات نصية.":"الصور والملفات تنرسل عن طريق قائمة المشاركة: اختر Claude. إذا Claude غيّر شي، يعطيك «كود تحديث». انسخه والصقه في «البيانات» تحت."}
+  $("askSub").textContent=on?"Claude يرد هنا ويحدّث لوحتك بنفسه":"اربط Claude مرة وحدة عشان يرد هنا مباشرة";
+  $("askBtn").textContent="إرسال لـ Claude";
+  $("askHint").textContent=on?"الرد يطلع هنا، وإذا Claude غيّر شي تتحدّث اللوحة على طول. تقدر ترفق صور وPDF وملفات نصية.":"اضغط «⚙︎ ربط تلقائي» وحط المفتاح مرة وحدة. بعدها تكتب أمرك هنا ويطلع الرد هنا بدون ما تفتح موقع Claude."}
 $("modeBtn").addEventListener("click",()=>{const k=$("keySet");k.hidden=!k.hidden;if(!k.hidden)$("keyIn").value=getKey()});
 $("keySave").addEventListener("click",()=>{const v=$("keyIn").value.trim();if(!/^sk-ant-/.test(v)){toast("المفتاح لازم يبدأ بـ sk-ant-");return}
   try{localStorage.setItem(KKEY,v)}catch(e){}$("keySet").hidden=true;setMode();toast("✓ صار Claude تلقائي")});
@@ -441,7 +441,7 @@ async function askAPI(cmd){
     addMsg(`<div class="err">${esc(e.message||"صار خطأ في الاتصال. تأكد من النت")}</div>`)}
   finally{busy=false;btn.disabled=false;setMode()}
 }
-function ask(cmd){return getKey()?askAPI(cmd):askWeb(cmd)}
+function ask(cmd){if(getKey())return askAPI(cmd);$("keySet").hidden=false;$("keyIn").focus();toast("اربط Claude مرة وحدة بس، وبعدها كل شي يصير هنا")}
 setMode();
 $("askBtn").addEventListener("click",()=>ask($("askIn").value));
 const CH=["وش أسوي اليوم؟","وش أقرب مشروع للإنجاز؟","خلصت تحديث موقع الدعوة","ابحث لي عن مصانع لكيان بيبر"];
