@@ -32,6 +32,12 @@
 - شخصان بالكثير يتمشون وقت الهدوء، ووضع تقليل الحركة محترم.
 - الحركة ما تؤخر الشغل: طلب Claude ينطلق فوراً والمشهد يلحقه.
 
+## سفاري ورسالة This browser isn't supported
+- الرسالة من عارض claude.ai قبل ما تشتغل الصفحة. في كوده تطلع لما المتصفح يرفض كوكي نطاق المحتوى.
+- نص "Couldn't open this artifact." يطلع لآيفون نظامه حديث، يعني التحديث مو الحل.
+- العارض يقترح في حالة مشابهة تفعيل Prevent Cross-Site Tracking. أنه سبب مشكلة جهاز صاحب المشروع استنتاج، ما تأكد على الجهاز.
+- التجربة على محرك WebKit كشفت أن خط Aref Ruqaa تطيح نقاطه، فتبدّل بـ Rakkas.
+
 ## الفيديوهات
 - [I Can See My AI Agents Working in Real Time! (Pixel Agents)](https://www.youtube.com/watch?v=KtG5Ez7KujE)
 - [OpenClaw Agents run my business!](https://www.youtube.com/watch?v=72BdaZlB1R0)
