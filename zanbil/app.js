@@ -101,12 +101,15 @@ function revise(t,last){const k='fix-'+t.id,f=draft(el('textarea',{id:'t-fix',ro
   const who=last?.agent||'umda';return el('div',{style:'margin:14px 0 4px'},f,el('div',{className:'row',style:'margin-top:8px'},btn('عدّل النتيجة',()=>{const v=f.value.trim();if(!v)return f.focus();if(busy())return;undraft(f,k);close();const of=t.of||t.text;
     start(v,[{agent:who,brief:A[who].web?`السؤال الأصلي: ${of}. المطلوب الآن: ${v}`:`عدّل المادة السابقة حسب هذي الملاحظة، وأعطني النسخة كاملة بعد التعديل: ${v}`}],last?.out||t.reply,of)})))}
 /* No Claude in this view: the person carries the request to a Claude chat and brings the answer back. */
-function courier(b,t){title('وصّل الطلب');const k='ans-'+t.id,f=draft(el('textarea',{id:'t-ans',rows:4,placeholder:'الصق جواب Claude هنا'}),k);f.setAttribute('aria-label',f.placeholder);
+function courier(b,t){title('وصّل الطلب');const k='ans-'+t.id,f=draft(el('textarea',{id:'t-ans',rows:4,placeholder:'أو الصق جواب Claude هنا'}),k);f.setAttribute('aria-label',f.placeholder);
   const raw=el('textarea',{rows:5,readOnly:true,value:t.prompt,hidden:true});raw.setAttribute('aria-label','نص الطلب');
-  const cp=btn('انسخ الطلب',async()=>{try{await navigator.clipboard.writeText(t.prompt);cp.textContent='انسخ، الصقه في Claude'}catch{raw.hidden=false;raw.focus();raw.select();cp.textContent='حدد النص تحت وانسخه'}},'go');
-  fill(b,el('p',{className:'muted',textContent:t.text}),el('p',{textContent:'Claude مو متصل بالبيت هنا. انسخ الطلب، الصقه في محادثة Claude، وارجع بالجواب. الطلب محفوظ لو طلعت.'}),
-   el('div',{className:'row'},cp,el('a',{className:'lnk',href:'https://claude.ai/new',target:'_blank',rel:'noopener',textContent:'افتح Claude'})),el('div',{style:'margin:8px 0 18px'},raw),f,
-   el('div',{className:'row',style:'margin-top:8px'},btn('سلّمه للبيت',()=>{const v=f.value.trim();if(!v)return f.focus();if(busy())return;if(receive(t,v))undraft(f,k)},'go'),btn('حذف',()=>{close();drop('tasks',t)})))}
+  const q=encodeURIComponent(t.prompt),fits=q.length<7000; /* long links get cut, so a long request travels by clipboard */
+  const copy=()=>navigator.clipboard.writeText(t.prompt).then(()=>true,()=>false).catch(()=>false);
+  const go=el('a',{className:'lnk go',href:'https://claude.ai/new'+(fits?'?q='+q:''),target:'_blank',rel:'noopener',textContent:fits?'أرسله لـ Claude':'انسخه وافتح Claude',onclick:()=>{copy().then(ok=>{if(!ok&&!fits)raw.hidden=false})}});
+  const give=v=>{if(!v.trim())return f.focus();if(busy())return;if(receive(t,v.trim()))undraft(f,k)};
+  fill(b,el('p',{className:'muted',textContent:t.text}),el('p',{textContent:'هذي النسخة ما هي متصلة بحسابك. أرسل الطلب لـ Claude، انسخ جوابه، وارجع سلّمه. الطلب محفوظ لو طلعت.'}),
+   el('div',{className:'row'},go,btn('الصق الجواب وسلّمه',async()=>{let v='';try{v=await navigator.clipboard.readText()}catch{}if(!v.trim()||v.trim()===t.prompt.trim()){note('انسخ جواب Claude أول، أو الصقه في الخانة تحت.');return f.focus()}give(v)})),raw,el('div',{style:'height:14px'}),f,
+   el('div',{className:'row',style:'margin-top:8px'},btn('سلّمه للبيت',()=>give(f.value)),btn('حذف',()=>{close();drop('tasks',t)})))}
 let field=FIELDS[0];
 const busy=()=>{if(run||spin){note('البيت مشغول بطلب. انتظره يخلص أو أوقفه.');return true}return false};
 function row(t){const n=run?.id===t.id?'يشتغلون عليه الحين':t.status==='done'?(t.steps||[]).map(s=>A[s.agent]?.name).filter(Boolean).join('، ')||'العمدة':t.status==='hand'?'ينتظر جواب Claude منك':t.status==='stop'?'أوقفته':t.status==='err'?'ما اكتمل':'انقطع قبل ما يخلص';const b=btn('',()=>open('task',t.id,true),'item');b.append(t.text.length>90?t.text.slice(0,90)+'…':t.text,el('small',{textContent:n+' · '+when(t.at)}));return b}

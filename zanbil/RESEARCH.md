@@ -38,6 +38,15 @@
 - العارض يقترح في حالة مشابهة تفعيل Prevent Cross-Site Tracking. أنه سبب مشكلة جهاز صاحب المشروع استنتاج، ما تأكد على الجهاز.
 - التجربة على محرك WebKit كشفت أن خط Aref Ruqaa تطيح نقاطه، فتبدّل بـ Rakkas.
 
+## ربط الصفحة بحساب الاشتراك
+| الطريق | النتيجة |
+|---|---|
+| `sample` في صفحة claude.ai | الأفضل: مباشر ومن حد الاشتراك |
+| `claude.ask` في ويدجت التطبيق | مباشر، 30 سؤال باليوم، والموضوع ينكتب من إعداد الويدجت |
+| Routine من المتصفح | مرفوض: السيرفر يرد 405 على طلب OPTIONS، وما يرجّع الجواب لصاحب الطلب |
+| Puter.js | حساب Puter مو حساب Claude، فاستبعدناه |
+| مفتاح API | بفلوس، ومنفصل عن الاشتراك |
+
 ## الفيديوهات
 - [I Can See My AI Agents Working in Real Time! (Pixel Agents)](https://www.youtube.com/watch?v=KtG5Ez7KujE)
 - [OpenClaw Agents run my business!](https://www.youtube.com/watch?v=72BdaZlB1R0)
