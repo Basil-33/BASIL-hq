@@ -92,7 +92,7 @@ function idea(i,isNew){const d=el('div',{className:'idea'},el('h3',{textContent:
  d.append(el('div',{className:'row'},isNew?btn('علّقها فانوس',()=>{fresh=fresh.filter(x=>x!==i);put('ideas',i);say('انعلقت الفكرة');paint(true)},'go'):null,btn('نفّذها',()=>{if(busy())return;if(isNew){fresh=fresh.filter(x=>x!==i);put('ideas',i)}close();start('حوّل هذي الفكرة لخطة تنفيذ: '+i.title+'. '+i.what,[{agent:'invent',brief:'الفكرة: '+i.title+'. '+i.what+' أول خطوة مقترحة: '+(i.first||'')}])}),btn(isNew?'تجاهلها':'نزّلها',()=>{if(isNew){fresh=fresh.filter(x=>x!==i);paint(true)}else drop('ideas',i)})));return d}
 
 /* ---------- work ---------- */
-const why=e=>e?.name==='AbortError'||e?.code==='aborted'?'stop':e?.code==='rate_limited'?'وصلت حد الاستخدام في اشتراكك. جرّب بعد شوي.':e?.code==='not_granted'?'ما انسمح للبيت يستخدم Claude. افتح الصفحة من جديد ووافق.':'صار خطأ في الاتصال بـ Claude. جرّب مرة ثانية.';
+const why=e=>e?.name==='AbortError'||e?.code==='cancelled'?'stop':e?.code==='rate_limited'?'وصلت حد الاستخدام في اشتراكك. جرّب بعد شوي.':e?.code==='not_granted'?'ما انسمح للبيت يستخدم Claude. افتح الصفحة من جديد ووافق.':'صار خطأ في الاتصال بـ Claude. جرّب مرة ثانية.';
 const known=a=>!A[a].web&&mem.length?'\n\nمعلومات ثابتة عن صاحب البيت:\n'+mem.slice(0,30).map(m=>'- '+m.text).join('\n'):'';
 let ctl=null;
 const abort=()=>{const e=new Error('stop');e.name='AbortError';return e};
@@ -128,7 +128,7 @@ ${STYLE}${known('umda')}
     t.status='done'}
   catch(e){const w=e===0?'العمدة ما فهم الطلب. اكتبه بتفصيل أكثر.':why(e);t.status=w==='stop'?'stop':'err';if(w!=='stop')t.err=w;for(const p of Sc.people)if(p.busy)Sc.finish(p.id,false)}
   t.cur=-1;run=null;ctl=null;state('الزنبيل في الطريق لك');put('tasks',t);paint(true);
-  await Sc.down();await new Promise(r=>setTimeout(r,800));if(run||spin)return;state('البيت جاهز');Sc.empty();if(view)return;const text2=t.status==='done'?'وصل الزنبيل: '+(t.text.length>70?t.text.slice(0,70)+'…':t.text):t.status==='stop'?'وقفنا الشغل.':t.err;say(text2);note(text2,btn('افتح',()=>open('task',t.id,true),'go'))}
+  const nap=ms=>new Promise(r=>setTimeout(r,ms));await Promise.race([Sc.down().then(()=>nap(600)),nap(4000)]);if(run||spin)return;state('البيت جاهز');Sc.empty();if(view)return;const text2=t.status==='done'?'وصل الزنبيل: '+(t.text.length>70?t.text.slice(0,70)+'…':t.text):t.status==='stop'?'وقفنا الشغل.':t.err;say(text2);note(text2,btn('افتح',()=>open('task',t.id,true),'go'))}
 function approve(t,sig){return new Promise((ok,no)=>{state('العمدة ينتظر موافقتك',1);close();const n=t.steps.length;const names=t.steps.map(s=>A[s.agent].name).join('، ثم ');note(`الخطة: ${names}. ${n===2?'خطوتين':'ثلاث خطوات'}، وكل خطوة تصرف من حد اشتراكك.`);
   const r=$('note').querySelector('.row');r.replaceChildren(btn('ابدأ',()=>{hush();ok(true)},'go'),btn('إلغاء',()=>{hush();ok(false)}));sig.addEventListener('abort',()=>{hush();no(abort())},{once:true})})}
 async function lab(topic){

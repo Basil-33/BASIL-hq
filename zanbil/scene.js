@@ -212,13 +212,14 @@ function place(){for(const p of P){const b=document.getElementById('rm-'+p.id);i
 let ideas=0,cat={x:300,dir:-1,v:0,rest:3,hop:0},birds=0,lastT=0,frames=0;
 function goTo(p,x){if(RM){p.x=x;return Promise.resolve()}return Promise.race([new Promise(r=>{p.arrive?.();p.to=x;p.arrive=r}),wait(7000).then(()=>{if(p.to===x){p.x=x;p.to=null;p.v=0}})])}
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
+let pend=0;const hurry=()=>Math.min(2.4,1+.45*Math.max(0,pend-1)); // catch up when the real work is ahead of the scene
 function basketTo(i){const y=stop(i);if(RM){B.y=B.to=y;return Promise.resolve()}B.to=y;return Promise.race([new Promise(r=>{B.done?.();B.done=r}),wait(6000).then(()=>{if(B.to===y){B.y=y;B.v=0}})])}
 
 function step(dt,t){
   let strolling=P.filter(p=>!p.busy&&p.to!=null).length;
   for(const p of P){
     p.lag=lerp(p.lag||0,p.v*p.dir,Math.min(1,dt*6));
-    if(p.to!=null){const dx=p.to-p.x,want=clamp(dx*4,-1,1)*Math.min(p.busy?104:34,Math.abs(dx)*4+5);p.v+=(want-p.v)*Math.min(1,dt*9);if(Math.abs(p.v)>2)p.dir=p.v>0?1:-1;p.x+=p.v*dt;p.phase-=Math.abs(p.v)*dt/7.4;
+    if(p.to!=null){const dx=p.to-p.x,want=clamp(dx*4,-1,1)*Math.min(p.busy?104*hurry():34,Math.abs(dx)*4+5);p.v+=(want-p.v)*Math.min(1,dt*9);if(Math.abs(p.v)>2)p.dir=p.v>0?1:-1;p.x+=p.v*dt;p.phase-=Math.abs(p.v)*dt/7.4;
       if(Math.abs(p.to-p.x)<.7){p.x=p.to;p.to=null;p.v=0;const a=p.arrive;p.arrive=null;a?.()}}
     else p.v*=.8;
     p.seat=lerp(p.seat,p.mode==='work'&&p.floor!==3&&p.floor!==5?1:0,Math.min(1,dt*8));
@@ -229,7 +230,7 @@ function step(dt,t){
     if(!p.busy&&!RM&&p.to==null){p.nextIdle-=dt;if(p.nextIdle<0){p.nextIdle=rnd(4,11);const q=Math.random();if(q<.45&&strolling<2){goTo(p,p.spots[Math.floor(Math.random()*p.spots.length)]);strolling++}else if(q<.65){p.act='sip';p.actT=0}else if(q<.78){p.act='stretch';p.actT=0}else{p.dir*=Math.random()<.4?-1:1;p.look=rnd(-1,1)}}}
   }
   /* basket: critically damped lift, pendulum sway from its own acceleration */
-  const ov=B.v,dy=B.to-B.y;B.v+=(clamp(dy*3.4,-250,250)-B.v)*Math.min(1,dt*6);B.y+=B.v*dt;if(Math.abs(dy)<.8&&Math.abs(B.v)<6){B.y=B.to;B.v=0;const f=B.done;B.done=null;f?.()}
+  const ov=B.v,dy=B.to-B.y;B.v+=(clamp(dy*3.4*hurry(),-250*hurry(),250*hurry())-B.v)*Math.min(1,dt*6);B.y+=B.v*dt;if(Math.abs(dy)<.8&&Math.abs(B.v)<6){B.y=B.to;B.v=0;const f=B.done;B.done=null;f?.()}
   B.av+=(-B.a*14-B.av*1.1+(B.v-ov)*.055+(RM?0:Math.sin(t*.7)*.01))*dt;B.a=clamp(B.a+B.av*dt,-.22,.22);
   /* cat */
   if(!RM){if(cat.rest>0){cat.rest-=dt;cat.v*=.85;if(cat.rest<=0)cat.dir=cat.x<120?1:cat.x>330?-1:Math.random()<.5?1:-1}else{cat.v=lerp(cat.v,26,dt*3);cat.x+=cat.dir*cat.v*dt;if(cat.x<100||cat.x>345||Math.random()<dt*.12)cat.rest=rnd(3,9)}if(cat.hop>0)cat.hop=Math.max(0,cat.hop-dt/.5)}
@@ -277,7 +278,7 @@ let acc=0;
 function frame(ms){requestAnimationFrame(frame);const t=ms/1000,dt=Math.min(.05,t-lastT||.016);lastT=t;frames++;acc+=dt;if(acc>60){acc=0;const o=S.n;S=sky();if(Math.abs(o-S.n)>.004||S.n<.6){drawBG();drawHouse();tint()}}step(dt,t);draw(RM?0:t)}
 
 /* ---------- choreography: a queue that follows the real work and never blocks it ---------- */
-let q=Promise.resolve();const queue=f=>q=q.then(f).catch(e=>console.error(e));
+let q=Promise.resolve();const queue=f=>{pend++;return q=q.then(f).catch(e=>console.error(e)).finally(()=>pend--)};
 window.Scene={
   people:P,by,stats:()=>({frames,cam:{...cam},basket:B.y}),
   load:col=>queue(async()=>{await basketTo(-1);B.paper=col||'#fff'}),
