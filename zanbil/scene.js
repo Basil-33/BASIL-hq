@@ -139,6 +139,9 @@ function drawHouse(){
 }
 
 /* ---------- a person ---------- */
+/* One foot over a full cycle, u 0..1. First half: planted, moving back exactly as fast as the body moves forward. Second half: lifted and passing. */
+const stride=v=>6.5+4*clamp((Math.abs(v)-34)/70,0,1);
+function gait(u,A){u=((u%1)+1)%1;if(u<.5)return[A*(1-4*u),0,u<.07?-.28*(1-u/.07):u>.36?(u-.36)/.14*.5:0];const k=(u-.5)*2;return[A*(2*k-1),-Math.sin(k*Math.PI)*4.6,lerp(.62,-.28,Math.min(1,k*1.25))]}
 function limb(g,x1,y1,x2,y2,l,bend,w,col){let dx=x2-x1,dy=y2-y1,d=Math.hypot(dx,dy)||.01;const m=l*2-.05;if(d>m){dx*=m/d;dy*=m/d;d=m}const h=Math.sqrt(Math.max(0,l*l-d*d/4)),kx=x1+dx/2-dy/d*h*bend,ky=y1+dy/2+dx/d*h*bend;line(g,col,w,x1,y1,kx,ky,x1+dx,y1+dy);return[x1+dx,y1+dy]}
 function sheetOf(g,x,y,col='#fff',r=0){g.save();g.translate(x,y);g.rotate(r);rr(g,-5,-7,10,13,1,col);for(let i=0;i<3;i++)line(g,'#8fa9ad',.8,-3,-4+i*3,3-(i%2),-4+i*3);g.restore()}
 function person(g,p,t){
@@ -148,12 +151,12 @@ function person(g,p,t){
   g.fillStyle='rgba(30,12,5,.2)';g.beginPath();g.ellipse(0,0,11-hopY*.4,2,0,0,TAU);g.fill();
   if(s>.02&&p.floor!==3&&p.floor!==5){g.globalAlpha=s;rr(g,-8,-13,16,3,1.5,W.lt);g.fillStyle=W.md;g.fillRect(-6,-10,2.4,10);g.fillRect(4,-10,2.4,10);g.globalAlpha=1}
   g.translate(0,-hopY);g.scale(d,1);
-  const hipY=-15.5+sq-walk*Math.abs(Math.sin(ph))*-1.3+s*1,lean=walk*1.8+(p.mode==='reach'?3:0),shY=hipY-17-brt*.5*(1-walk);
-  const foot=o=>{const a=ph+o,sw=Math.sin(a);const fx=Math.cos(a)*7*walk,fy=-Math.max(0,-sw)*5*walk;return[lerp(fx+(o?-2.6:2.6)*(1-walk),9+(o?-1:3),s),lerp(fy,0,s)]};
+  const hipY=-15.5+sq+walk*(1-Math.abs(Math.sin(ph+.35)))*1.7+s*1,lean=walk*1.8+(p.mode==='reach'?3:0)+(1-walk)*(1-s)*Math.sin(t*.55+p.floor*2)*.8,shY=hipY-17-brt*.5*(1-walk);
+  const foot=o=>{const[gx,gy,gr]=gait(-(ph+o)/TAU,stride(p.v));return[lerp(gx*walk+(o?-2.6:2.6)*(1-walk),9+(o?-1:3),s),lerp(gy*walk,0,s),gr*walk*(1-s)]};
   const f1=foot(0),f2=foot(Math.PI),shoe='#3a2418',leg=p.pants||mix(p.robe,'#000000',.25);
-  const drawLeg=(f,w,k)=>{limb(g,k,hipY,f[0],f[1]-2,8.2,-1,w,leg);rr(g,f[0]-2.4,f[1]-3,7.4,3.2,1.5,shoe)};
+  const drawLeg=(f,w,k)=>{limb(g,k,hipY,f[0],f[1]-2,8.2,-1,w,leg);g.save();g.translate(f[0]+(f[2]>0?4:-1.4),f[1]);g.rotate(f[2]);rr(g,(f[2]>0?-6.4:-1),-3,7.4,3.2,1.5,shoe);g.restore()};
   /* hands */
-  const hip=[-Math.cos(ph)*8*walk+3,shY+15],opp=[Math.cos(ph)*8*walk+1,shY+15];let h1=hip,h2=opp,k=t*1;
+  const hip=[-Math.cos(ph+.3)*8*walk+3,shY+15-Math.abs(Math.cos(ph+.3))*1.4*walk],opp=[Math.cos(ph+.3)*8*walk+1,shY+15-Math.abs(Math.cos(ph+.3))*1.4*walk];let h1=hip,h2=opp,k=t*1;
   if(p.mode==='reach'){h1=[17,shY+6];h2=[15,shY+8]}
   else if(p.paper){h1=[11,shY+9+Math.sin(ph*2)*walk*.7];h2=[9,shY+10]}
   else if(wk){
@@ -219,7 +222,7 @@ function step(dt,t){
   let strolling=P.filter(p=>!p.busy&&p.to!=null).length;
   for(const p of P){
     p.lag=lerp(p.lag||0,p.v*p.dir,Math.min(1,dt*6));
-    if(p.to!=null){const dx=p.to-p.x,want=clamp(dx*4,-1,1)*Math.min(p.busy?104*hurry():34,Math.abs(dx)*4+5);p.v+=(want-p.v)*Math.min(1,dt*9);if(Math.abs(p.v)>2)p.dir=p.v>0?1:-1;p.x+=p.v*dt;p.phase-=Math.abs(p.v)*dt/7.4;
+    if(p.to!=null){const dx=p.to-p.x,want=clamp(dx*4,-1,1)*Math.min(p.busy?104*hurry():34,Math.abs(dx)*4+5);p.v+=(want-p.v)*Math.min(1,dt*9);if(Math.abs(p.v)>2)p.dir=p.v>0?1:-1;p.x+=p.v*dt;p.phase-=Math.abs(p.v)*dt*Math.PI/(2*stride(p.v)*clamp(Math.abs(p.v)/30,.25,1));
       if(Math.abs(p.to-p.x)<.7){p.x=p.to;p.to=null;p.v=0;const a=p.arrive;p.arrive=null;a?.()}}
     else p.v*=.8;
     p.seat=lerp(p.seat,p.mode==='work'&&p.floor!==3&&p.floor!==5?1:0,Math.min(1,dt*8));

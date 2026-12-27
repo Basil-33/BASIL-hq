@@ -36,7 +36,12 @@ function put(col,o){const L={tasks,ideas,memory:mem}[col],i=L.findIndex(x=>x.id=
 async function drop(col,o){const L={tasks,ideas,memory:mem}[col],i=L.indexOf(o);if(i>=0)L.splice(i,1);if(col==='ideas')Sc.ideas(ideas.length);paint();if(db)await db.doc(col+'/'+o.id).delete().catch(()=>note('ما قدرت أحذفها، جرّب مرة ثانية.'))}
 
 /* ---------- small pieces of screen ---------- */
-function state(t,busy){$('stateT').textContent=t;$('state').classList.toggle('busy',!!busy)}
+function state(t,busy,need){$('stateT').textContent=t;$('state').classList.toggle('busy',!!busy);$('state').classList.toggle('need',!!need)}
+/* Soft oud-like plucks. The audio context opens on a tap, as phones require. */
+let ac,mute=false;try{mute=localStorage.getItem('zb-mute')==='1'}catch{}
+document.addEventListener('pointerdown',()=>{const K=window.AudioContext||window.webkitAudioContext;if(!K||mute)return;ac||=new K();if(ac.state!=='running')ac.resume().catch(()=>{})},{passive:true});
+const muteBtn=()=>{const b=btn('',()=>{mute=!mute;try{localStorage.setItem('zb-mute',mute?'1':'0')}catch{}lab();if(!mute)setTimeout(()=>pluck(293.7,440),150)});const lab=()=>{b.textContent=mute?'شغّل صوت التنبيه':'اكتم صوت التنبيه'};lab();return b};
+function pluck(...hz){if(mute||!ac||ac.state!=='running')return;hz.forEach((f,i)=>{const t=ac.currentTime+.02+i*.13;[[1,.09],[2,.03]].forEach(([m,v])=>{const o=ac.createOscillator(),g=ac.createGain();o.type='triangle';o.frequency.value=f*m;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.008);g.gain.exponentialRampToValueAtTime(.0005,t+.7);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+.75)})})}
 function note(t,...b){const n=$('note');n.replaceChildren(el('p',{textContent:t}),el('div',{className:'row'},...b,btn(b.length?'لاحقاً':'تمام',()=>n.hidden=true)));n.style.animation='none';n.offsetWidth;n.style.animation='';n.hidden=false;n.style.bottom=$('dock').offsetHeight+10+'px'}
 const hush=()=>{$('note').hidden=true};
 function rich(txt){ /* Claude's text becomes nodes, never markup */
@@ -64,7 +69,7 @@ const V={
   const go=btn(run?'البيت مشغول الحين':'حطه في الزنبيل',()=>{const v=t.value.trim();if(!v)return t.focus();undraft(t,k);close();start(v,k==='umda'?null:[{agent:k,brief:v}])},'go');go.disabled=!!run;
   const mine=tasks.filter(x=>x.steps?.some(s=>s.agent===k)).slice(0,6);
   fill(b,el('p',{textContent:a.job}),t,el('div',{className:'row',style:'margin-top:8px'},go),el('div',{className:'chips'},...a.tips.map(s=>btn(s,()=>{t.value=s;t.dispatchEvent(new Event('input'));t.focus()}))),a.web?el('p',{className:'muted',textContent:'يبحث في الإنترنت، فما نرسل له ذاكرة البيت.'}):null,...mine.map(row));requestAnimationFrame(()=>grow(t))},
- work(b){title('الأعمال');fill(b,...(tasks.length?tasks.map(row):[el('p',{textContent:'ما فيه أعمال للحين. اكتب طلبك تحت، والعمدة يوزعه.'})]))},
+ work(b){title('الأعمال');fill(b,...(tasks.length?tasks.map(row):[el('p',{textContent:'ما فيه أعمال للحين. اكتب طلبك تحت، والعمدة يوزعه.'})]),el('div',{className:'row',style:'margin-top:18px'},muteBtn()))},
  task(b,k){const t=tasks.find(x=>x.id===k)||(run?.id===k?run:null);if(!t){title('العمل');fill(b,el('p',{textContent:'هذا العمل انحذف.'}));return}
   title(run===t?'يشتغلون عليه':'النتيجة');const last=t.steps?.filter(s=>s.out).at(-1);
   fill(b,el('p',{className:'muted',textContent:t.text}),
@@ -89,7 +94,7 @@ let field=FIELDS[0];
 const busy=()=>{if(run||spin){note('البيت مشغول بطلب. انتظره يخلص أو أوقفه.');return true}return false};
 function row(t){const n=run?.id===t.id?'يشتغلون عليه الحين':t.status==='done'?(t.steps||[]).map(s=>A[s.agent]?.name).filter(Boolean).join('، ')||'العمدة':t.status==='stop'?'أوقفته':t.status==='err'?'ما اكتمل':'انقطع قبل ما يخلص';const b=btn('',()=>open('task',t.id,true),'item');b.append(t.text.length>90?t.text.slice(0,90)+'…':t.text,el('small',{textContent:n+' · '+when(t.at)}));return b}
 function idea(i,isNew){const d=el('div',{className:'idea'},el('h3',{textContent:i.title}),el('p',{textContent:i.what}),i.first?el('p',{className:'muted',textContent:'أول خطوة: '+i.first}):null,i.risk?el('p',{className:'muted',textContent:'الخطر: '+i.risk}):null,i.who?el('p',{className:'muted',textContent:'بعيون: '+i.who}):null);
- d.append(el('div',{className:'row'},isNew?btn('علّقها فانوس',()=>{fresh=fresh.filter(x=>x!==i);put('ideas',i);say('انعلقت الفكرة');paint(true)},'go'):null,btn('نفّذها',()=>{if(busy())return;if(isNew){fresh=fresh.filter(x=>x!==i);put('ideas',i)}close();start('حوّل هذي الفكرة لخطة تنفيذ: '+i.title+'. '+i.what,[{agent:'invent',brief:'الفكرة: '+i.title+'. '+i.what+' أول خطوة مقترحة: '+(i.first||'')}])}),btn(isNew?'تجاهلها':'نزّلها',()=>{if(isNew){fresh=fresh.filter(x=>x!==i);paint(true)}else drop('ideas',i)})));return d}
+ d.append(el('div',{className:'row'},isNew?btn('علّقها فانوس',()=>{fresh=fresh.filter(x=>x!==i);put('ideas',i);pluck(440);say('انعلقت الفكرة');paint(true)},'go'):null,btn('نفّذها',()=>{if(busy())return;if(isNew){fresh=fresh.filter(x=>x!==i);put('ideas',i)}close();start('حوّل هذي الفكرة لخطة تنفيذ: '+i.title+'. '+i.what,[{agent:'invent',brief:'الفكرة: '+i.title+'. '+i.what+' أول خطوة مقترحة: '+(i.first||'')}])}),btn(isNew?'تجاهلها':'نزّلها',()=>{if(isNew){fresh=fresh.filter(x=>x!==i);paint(true)}else drop('ideas',i)})));return d}
 
 /* ---------- work ---------- */
 const why=e=>e?.name==='AbortError'||e?.code==='cancelled'?'stop':e?.code==='rate_limited'?'وصلت حد الاستخدام في اشتراكك. جرّب بعد شوي.':e?.code==='not_granted'?'ما انسمح للبيت يستخدم Claude. افتح الصفحة من جديد ووافق.':'صار خطأ في الاتصال بـ Claude. جرّب مرة ثانية.';
@@ -128,9 +133,9 @@ ${STYLE}${known('umda')}
     t.status='done'}
   catch(e){const w=e===0?'العمدة ما فهم الطلب. اكتبه بتفصيل أكثر.':why(e);t.status=w==='stop'?'stop':'err';if(w!=='stop')t.err=w;for(const p of Sc.people)if(p.busy)Sc.finish(p.id,false)}
   t.cur=-1;run=null;ctl=null;state('الزنبيل في الطريق لك');put('tasks',t);paint(true);
-  const nap=ms=>new Promise(r=>setTimeout(r,ms));await Promise.race([Sc.down().then(()=>nap(600)),nap(4000)]);if(run||spin)return;state('البيت جاهز');Sc.empty();if(view)return;const text2=t.status==='done'?'وصل الزنبيل: '+(t.text.length>70?t.text.slice(0,70)+'…':t.text):t.status==='stop'?'وقفنا الشغل.':t.err;say(text2);note(text2,btn('افتح',()=>open('task',t.id,true),'go'))}
-function approve(t,sig){return new Promise((ok,no)=>{state('العمدة ينتظر موافقتك',1);close();const n=t.steps.length;const names=t.steps.map(s=>A[s.agent].name).join('، ثم ');note(`الخطة: ${names}. ${n===2?'خطوتين':'ثلاث خطوات'}، وكل خطوة تصرف من حد اشتراكك.`);
-  const r=$('note').querySelector('.row');r.replaceChildren(btn('ابدأ',()=>{hush();ok(true)},'go'),btn('إلغاء',()=>{hush();ok(false)}));sig.addEventListener('abort',()=>{hush();no(abort())},{once:true})})}
+  const nap=ms=>new Promise(r=>setTimeout(r,ms));await Promise.race([Sc.down().then(()=>nap(600)),nap(4000)]);if(run||spin)return;state('البيت جاهز');Sc.empty();if(view)return;const text2=t.status==='done'?'وصل الزنبيل: '+(t.text.length>70?t.text.slice(0,70)+'…':t.text):t.status==='stop'?'وقفنا الشغل.':t.err;pluck(...(t.status==='done'?[293.7,370,440]:[293.7,220]));say(text2);note(text2,btn('افتح',()=>open('task',t.id,true),'go'))}
+function approve(t,sig){return new Promise((ok,no)=>{state('العمدة ينتظر موافقتك',1,1);Sc.say('umda','موافق؟');pluck(293.7,392);close();const n=t.steps.length;const names=t.steps.map(s=>A[s.agent].name).join('، ثم ');note(`الخطة: ${names}. ${n===2?'خطوتين':'ثلاث خطوات'}، وكل خطوة تصرف من حد اشتراكك.`);
+  const r=$('note').querySelector('.row');r.replaceChildren(btn('ابدأ',()=>{Sc.say('umda','');hush();ok(true)},'go'),btn('إلغاء',()=>{Sc.say('umda','');hush();ok(false)}));sig.addEventListener('abort',()=>{Sc.say('umda','');hush();no(abort())},{once:true})})}
 async function lab(topic){
   if(busy())return;spin=1;const me=ctl=new AbortController();if(!await ready()){spin=null;paint(true);return}
   const pick=(a,n)=>[...a].sort(()=>Math.random()-.5).slice(0,n),who=pick(FOLK,4),lim=pick(LIMITS,1)[0];paint(true);Sc.load('#ffe3a3');Sc.begin('invent');Sc.say('invent','يفكر');state('المخترع يولّد أفكار',1);

@@ -30,6 +30,8 @@ h1{font-size:34px;transition:opacity .2s}
 .near h1{opacity:0}
 #state{pointer-events:auto;background:#fff;color:var(--ink);border-radius:22px;font-size:14px;padding:6px 14px;display:flex;align-items:center;gap:8px;max-width:64vw;text-align:start;line-height:1.35}
 #state i{width:9px;height:9px;border-radius:50%;background:#2c9a78;flex:none}
+#state.need{background:var(--lamp)}
+#state.need i{background:#a13a1c}
 #state.busy i{background:var(--coral);animation:beat 1s ease-in-out infinite}
 @keyframes beat{50%{transform:scale(1.5)}}
 #dock{position:fixed;inset-inline:0;bottom:0;margin:auto;max-width:560px;background:var(--paper);border-radius:22px 22px 0 0;padding:12px 14px calc(env(safe-area-inset-bottom) + 6px)}
